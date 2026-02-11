@@ -1,0 +1,1005 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WPJ Builder</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pannellum@2.5.6/build/pannellum.css">
+<script src="https://cdn.jsdelivr.net/npm/pannellum@2.5.6/build/pannellum.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI','Hiragino Sans',sans-serif;background:#f0f2f5;color:#333;min-height:100vh}
+/* Header */
+.header{background:#1a1a2e;color:#fff;padding:16px 24px;display:flex;align-items:center;gap:16px}
+.header h1{font-size:20px;font-weight:600}
+.header .subtitle{font-size:13px;color:#aaa}
+/* Steps Nav */
+.steps-nav{display:flex;background:#fff;border-bottom:1px solid #ddd;padding:0 24px}
+.steps-nav button{padding:14px 24px;border:none;background:none;font-size:14px;color:#888;cursor:pointer;border-bottom:3px solid transparent;transition:.2s}
+.steps-nav button.active{color:#1a1a2e;border-bottom-color:#4a6cf7;font-weight:600}
+.steps-nav button:disabled{opacity:.4;cursor:not-allowed}
+/* Step Content */
+.step{display:none;padding:24px;max-width:1200px;margin:0 auto}
+.step.active{display:block}
+.step h2{font-size:18px;margin-bottom:8px}
+.step .desc{color:#666;font-size:13px;margin-bottom:20px}
+/* Cards */
+.card{background:#fff;border-radius:8px;padding:20px;margin-bottom:16px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.card h3{font-size:15px;margin-bottom:12px;display:flex;align-items:center;gap:8px}
+/* Buttons */
+.btn{padding:8px 20px;border:none;border-radius:6px;font-size:14px;cursor:pointer;transition:.2s}
+.btn-primary{background:#4a6cf7;color:#fff}.btn-primary:hover{background:#3a5ce5}
+.btn-danger{background:#e74c3c;color:#fff}.btn-danger:hover{background:#c0392b}
+.btn-secondary{background:#e9ecef;color:#333}.btn-secondary:hover{background:#dee2e6}
+.btn-success{background:#27ae60;color:#fff}.btn-success:hover{background:#219a52}
+.btn-sm{padding:4px 12px;font-size:12px}
+/* Forms */
+label{display:block;font-size:13px;font-weight:600;margin-bottom:4px;color:#555}
+input[type="text"],input[type="file"],textarea,select{width:100%;padding:8px 12px;border:1px solid #ddd;border-radius:6px;font-size:14px;margin-bottom:12px;font-family:inherit}
+textarea{resize:vertical;min-height:60px}
+input[type="file"]{padding:6px}
+/* Map Area */
+.map-container{position:relative;display:inline-block;border:2px dashed #ccc;border-radius:8px;overflow:hidden;cursor:crosshair;max-width:100%}
+.map-container.has-image{border-style:solid;border-color:#4a6cf7}
+.map-container img{display:block;max-width:100%;max-height:500px}
+.map-placeholder{width:600px;height:350px;display:flex;align-items:center;justify-content:center;color:#aaa;font-size:14px;background:#fafafa}
+.map-point{position:absolute;width:32px;height:32px;margin-left:-16px;margin-top:-16px;background:#4a6cf7;color:#fff;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;cursor:grab;box-shadow:0 2px 6px rgba(0,0,0,.3);transition:transform .1s;user-select:none;z-index:10}
+.map-point:hover{transform:scale(1.15)}
+.map-point.dragging{cursor:grabbing;transform:scale(1.2);z-index:20}
+/* Spots List */
+.spots-list{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.spot-row{display:flex;align-items:center;gap:12px;padding:8px 12px;background:#f8f9fa;border-radius:6px}
+.spot-row .num{width:28px;height:28px;background:#4a6cf7;color:#fff;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;flex-shrink:0}
+.spot-row input{margin-bottom:0;flex:1}
+/* Step 2 */
+.spot-card{border-left:4px solid #4a6cf7}
+.spot-card .spot-header{display:flex;align-items:center;gap:10px;margin-bottom:16px;cursor:pointer}
+.spot-card .spot-header .num{width:32px;height:32px;background:#4a6cf7;color:#fff;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0}
+.spot-card .spot-header h3{margin:0}
+.pano-preview{width:100%;height:300px;border-radius:6px;overflow:hidden;margin-bottom:12px;background:#111}
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.tab-fields{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+.tab-field{background:#f8f9fa;border-radius:6px;padding:12px}
+.tab-field h4{font-size:13px;color:#4a6cf7;margin-bottom:8px}
+/* Step 3 */
+.hotspot-editor{display:grid;grid-template-columns:1fr 320px;gap:20px}
+.hotspot-pano{width:100%;height:450px;border-radius:8px;overflow:hidden;background:#111}
+.hotspot-sidebar{max-height:450px;overflow-y:auto}
+.hotspot-item{display:flex;align-items:center;gap:8px;padding:8px;background:#f8f9fa;border-radius:6px;margin-bottom:6px;font-size:13px}
+.hotspot-item .coords{color:#888;font-size:11px}
+.click-hint{background:#fff3cd;color:#856404;padding:10px 14px;border-radius:6px;font-size:13px;margin-bottom:12px}
+/* Step 4 */
+.preview-frame{width:100%;height:600px;border:1px solid #ddd;border-radius:8px;overflow:hidden;background:#fff}
+.preview-frame iframe{width:100%;height:100%;border:none}
+/* Nav Buttons */
+.step-actions{display:flex;justify-content:space-between;margin-top:24px;padding-top:16px;border-top:1px solid #eee}
+/* Responsive */
+@media(max-width:768px){
+  .two-col,.tab-fields,.hotspot-editor{grid-template-columns:1fr}
+  .steps-nav button{padding:10px 14px;font-size:13px}
+}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>WPJ Builder</h1>
+  <span class="subtitle">Workplace Journey ビルダー</span>
+</div>
+
+<nav class="steps-nav" id="stepsNav">
+  <button class="active" onclick="showStep(1)">Step 1: MAP設定</button>
+  <button onclick="showStep(2)">Step 2: パノラマ＋情報</button>
+  <button onclick="showStep(3)">Step 3: ホットスポット</button>
+  <button onclick="showStep(4)">Step 4: プレビュー＆出力</button>
+</nav>
+
+<!-- ===== STEP 1: MAP設定 ===== -->
+<div class="step active" id="step1">
+  <h2>Step 1: MAP設定</h2>
+  <p class="desc">アイソメMAP画像をアップロードし、クリックでスポットを配置してください（最大8個）</p>
+
+  <div class="card">
+    <h3>MAP画像</h3>
+    <input type="file" id="mapFileInput" accept="image/*">
+    <div class="map-container" id="mapContainer">
+      <div class="map-placeholder" id="mapPlaceholder">MAP画像をアップロードしてください</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>配置済みスポット <span id="spotCount" style="color:#888;font-weight:400;font-size:13px">(0/8)</span></h3>
+    <div class="spots-list" id="spotsList"></div>
+    <p style="margin-top:8px;font-size:12px;color:#999">MAP上をクリックしてスポットを追加。ドラッグで位置調整。</p>
+  </div>
+
+  <div class="step-actions">
+    <div></div>
+    <button class="btn btn-primary" onclick="showStep(2)">次へ: パノラマ＋情報 &rarr;</button>
+  </div>
+</div>
+
+<!-- ===== STEP 2: パノラマ＋スポット情報 ===== -->
+<div class="step" id="step2">
+  <h2>Step 2: パノラマ割り当て＋スポット情報</h2>
+  <p class="desc">各スポットにパノラマ画像を割り当て、テキスト情報を入力してください</p>
+  <div id="spotCards"></div>
+  <div class="step-actions">
+    <button class="btn btn-secondary" onclick="showStep(1)">&larr; 戻る</button>
+    <button class="btn btn-primary" onclick="showStep(3)">次へ: ホットスポット &rarr;</button>
+  </div>
+</div>
+
+<!-- ===== STEP 3: ホットスポット設定 ===== -->
+<div class="step" id="step3">
+  <h2>Step 3: ホットスポット設定</h2>
+  <p class="desc">パノラマ内をクリックして、他のスポットへの移動矢印を配置してください</p>
+
+  <div class="card">
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px">
+      <label style="margin-bottom:0;white-space:nowrap">編集するスポット:</label>
+      <select id="hsSpotSelect" style="margin-bottom:0;max-width:300px" onchange="loadHotspotEditor()"></select>
+    </div>
+
+    <div class="click-hint" id="hsHint">パノラマ内をクリックすると、その位置にホットスポット（移動矢印）を追加できます</div>
+
+    <div class="hotspot-editor">
+      <div class="hotspot-pano" id="hsPanorama"></div>
+      <div class="hotspot-sidebar">
+        <h3 style="font-size:14px;margin-bottom:8px">ホットスポット一覧</h3>
+        <div id="hsListContainer"></div>
+        <div id="hsAddForm" style="display:none;margin-top:12px">
+          <div style="background:#e8f4fd;padding:12px;border-radius:6px">
+            <p style="font-size:13px;margin-bottom:8px"><strong>新しいホットスポット</strong></p>
+            <p style="font-size:12px;color:#666;margin-bottom:8px" id="hsNewCoords"></p>
+            <label>移動先:</label>
+            <select id="hsTargetSelect" style="margin-bottom:8px"></select>
+            <div style="display:flex;gap:8px">
+              <button class="btn btn-primary btn-sm" onclick="confirmAddHotspot()">追加</button>
+              <button class="btn btn-secondary btn-sm" onclick="cancelAddHotspot()">キャンセル</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="step-actions">
+    <button class="btn btn-secondary" onclick="showStep(2)">&larr; 戻る</button>
+    <button class="btn btn-primary" onclick="showStep(4)">次へ: プレビュー＆出力 &rarr;</button>
+  </div>
+</div>
+
+<!-- ===== STEP 4: プレビュー＆出力 ===== -->
+<div class="step" id="step4">
+  <h2>Step 4: プレビュー＆出力</h2>
+  <p class="desc">完成形を確認し、HTMLをダウンロードしてください</p>
+
+  <div class="card">
+    <div style="display:flex;gap:12px;margin-bottom:16px">
+      <button class="btn btn-primary" onclick="renderPreview()">プレビュー表示</button>
+      <button class="btn btn-success" onclick="exportZip()">ZIPダウンロード</button>
+    </div>
+    <div class="preview-frame" id="previewFrame">
+      <div style="display:flex;align-items:center;justify-content:center;height:100%;color:#aaa">「プレビュー表示」ボタンを押してください</div>
+    </div>
+  </div>
+
+  <div class="step-actions">
+    <button class="btn btn-secondary" onclick="showStep(3)">&larr; 戻る</button>
+    <div></div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// State
+// ============================================================
+const state = {
+  mapImage: null,       // data URL
+  mapFileName: '',
+  spots: []             // { id, nameJa, nameEn, mapX, mapY, panorama (dataURL), panoramaFileName, initialPitch, initialYaw, hfov, areaTitle, areaInfo, usageTitle, usageInfo, equipTitle, equipInfo, hotSpots: [{target, pitch, yaw}] }
+};
+let nextSpotId = 1;
+
+// ============================================================
+// Step Navigation
+// ============================================================
+function showStep(n) {
+  document.querySelectorAll('.step').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.steps-nav button').forEach(el => el.classList.remove('active'));
+  document.getElementById('step' + n).classList.add('active');
+  document.querySelectorAll('.steps-nav button')[n - 1].classList.add('active');
+  if (n === 2) renderSpotCards();
+  if (n === 3) initHotspotStep();
+  if (n === 4) { /* preview on demand */ }
+  window.scrollTo(0, 0);
+}
+
+// ============================================================
+// STEP 1: MAP Setup
+// ============================================================
+const mapFileInput = document.getElementById('mapFileInput');
+const mapContainer = document.getElementById('mapContainer');
+const mapPlaceholder = document.getElementById('mapPlaceholder');
+let mapImg = null;
+let draggingPoint = null;
+
+mapFileInput.addEventListener('change', function(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  state.mapFileName = file.name;
+  const reader = new FileReader();
+  reader.onload = function(ev) {
+    state.mapImage = ev.target.result;
+    renderMap();
+  };
+  reader.readAsDataURL(file);
+});
+
+function renderMap() {
+  if (!state.mapImage) return;
+  mapPlaceholder.style.display = 'none';
+  mapContainer.classList.add('has-image');
+  // Remove old img if any
+  const oldImg = mapContainer.querySelector('img.map-bg');
+  if (oldImg) oldImg.remove();
+  mapImg = document.createElement('img');
+  mapImg.className = 'map-bg';
+  mapImg.src = state.mapImage;
+  mapImg.draggable = false;
+  mapContainer.insertBefore(mapImg, mapContainer.firstChild);
+  renderMapPoints();
+}
+
+function renderMapPoints() {
+  // Remove old points
+  mapContainer.querySelectorAll('.map-point').forEach(el => el.remove());
+  state.spots.forEach(spot => {
+    const pt = document.createElement('div');
+    pt.className = 'map-point';
+    pt.textContent = spot.id;
+    pt.style.left = (spot.mapX * 100) + '%';
+    pt.style.top = (spot.mapY * 100) + '%';
+    pt.dataset.spotId = spot.id;
+    // Drag
+    pt.addEventListener('mousedown', startDrag);
+    pt.addEventListener('touchstart', startDragTouch, { passive: false });
+    mapContainer.appendChild(pt);
+  });
+  renderSpotsList();
+}
+
+mapContainer.addEventListener('click', function(e) {
+  if (!mapImg) return;
+  if (draggingPoint) return;
+  if (e.target.classList.contains('map-point')) return;
+  if (state.spots.length >= 8) { alert('最大8個までです'); return; }
+  const rect = mapImg.getBoundingClientRect();
+  const x = (e.clientX - rect.left) / rect.width;
+  const y = (e.clientY - rect.top) / rect.height;
+  addSpot(x, y);
+});
+
+function addSpot(x, y) {
+  const spot = {
+    id: nextSpotId++,
+    nameJa: 'スポット' + (state.spots.length + 1),
+    nameEn: 'Spot ' + (state.spots.length + 1),
+    mapX: x, mapY: y,
+    panorama: null, panoramaFileName: '',
+    initialPitch: 0, initialYaw: 0, hfov: 120,
+    areaTitle: '', areaInfo: '',
+    usageTitle: '', usageInfo: '',
+    equipTitle: '', equipInfo: '',
+    hotSpots: []
+  };
+  state.spots.push(spot);
+  renderMapPoints();
+}
+
+function removeSpot(id) {
+  state.spots = state.spots.filter(s => s.id !== id);
+  // Remove hotspots targeting this spot
+  state.spots.forEach(s => {
+    s.hotSpots = s.hotSpots.filter(h => h.target !== id);
+  });
+  renderMapPoints();
+}
+
+function renderSpotsList() {
+  const container = document.getElementById('spotsList');
+  document.getElementById('spotCount').textContent = '(' + state.spots.length + '/8)';
+  if (state.spots.length === 0) {
+    container.innerHTML = '<p style="color:#aaa;font-size:13px">まだスポットがありません</p>';
+    return;
+  }
+  container.innerHTML = state.spots.map(s => `
+    <div class="spot-row">
+      <div class="num">${s.id}</div>
+      <input type="text" value="${escHtml(s.nameJa)}" placeholder="日本語名" onchange="updateSpotName(${s.id},'nameJa',this.value)" style="max-width:200px">
+      <input type="text" value="${escHtml(s.nameEn)}" placeholder="English name" onchange="updateSpotName(${s.id},'nameEn',this.value)" style="max-width:200px">
+      <button class="btn btn-danger btn-sm" onclick="removeSpot(${s.id})">削除</button>
+    </div>
+  `).join('');
+}
+
+function updateSpotName(id, field, val) {
+  const spot = state.spots.find(s => s.id === id);
+  if (spot) spot[field] = val;
+}
+
+// Drag logic
+let dragData = null;
+function startDrag(e) {
+  e.preventDefault();
+  e.stopPropagation();
+  const id = parseInt(e.target.dataset.spotId);
+  dragData = { id, el: e.target };
+  e.target.classList.add('dragging');
+  draggingPoint = true;
+  document.addEventListener('mousemove', onDrag);
+  document.addEventListener('mouseup', endDrag);
+}
+function startDragTouch(e) {
+  e.preventDefault();
+  const id = parseInt(e.target.dataset.spotId);
+  dragData = { id, el: e.target };
+  e.target.classList.add('dragging');
+  draggingPoint = true;
+  document.addEventListener('touchmove', onDragTouch, { passive: false });
+  document.addEventListener('touchend', endDragTouch);
+}
+function onDrag(e) {
+  if (!dragData || !mapImg) return;
+  const rect = mapImg.getBoundingClientRect();
+  const x = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+  const y = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+  dragData.el.style.left = (x * 100) + '%';
+  dragData.el.style.top = (y * 100) + '%';
+  const spot = state.spots.find(s => s.id === dragData.id);
+  if (spot) { spot.mapX = x; spot.mapY = y; }
+}
+function onDragTouch(e) {
+  e.preventDefault();
+  if (!dragData || !mapImg) return;
+  const t = e.touches[0];
+  const rect = mapImg.getBoundingClientRect();
+  const x = Math.max(0, Math.min(1, (t.clientX - rect.left) / rect.width));
+  const y = Math.max(0, Math.min(1, (t.clientY - rect.top) / rect.height));
+  dragData.el.style.left = (x * 100) + '%';
+  dragData.el.style.top = (y * 100) + '%';
+  const spot = state.spots.find(s => s.id === dragData.id);
+  if (spot) { spot.mapX = x; spot.mapY = y; }
+}
+function endDrag() {
+  if (dragData) dragData.el.classList.remove('dragging');
+  dragData = null;
+  setTimeout(() => { draggingPoint = false; }, 50);
+  document.removeEventListener('mousemove', onDrag);
+  document.removeEventListener('mouseup', endDrag);
+}
+function endDragTouch() {
+  if (dragData) dragData.el.classList.remove('dragging');
+  dragData = null;
+  setTimeout(() => { draggingPoint = false; }, 50);
+  document.removeEventListener('touchmove', onDragTouch);
+  document.removeEventListener('touchend', endDragTouch);
+}
+
+// ============================================================
+// STEP 2: Panorama + Spot Info
+// ============================================================
+const panoViewers = {};
+
+function renderSpotCards() {
+  const container = document.getElementById('spotCards');
+  if (state.spots.length === 0) {
+    container.innerHTML = '<div class="card"><p style="color:#aaa">Step 1でスポットを追加してください</p></div>';
+    return;
+  }
+  container.innerHTML = state.spots.map(s => `
+    <div class="card spot-card" id="spotCard${s.id}">
+      <div class="spot-header">
+        <div class="num">${s.id}</div>
+        <h3>${escHtml(s.nameJa)} <span style="color:#888;font-weight:400;font-size:13px">${escHtml(s.nameEn)}</span></h3>
+      </div>
+
+      <div class="two-col">
+        <div>
+          <label>パノラマ画像 (360° JPEG)</label>
+          <input type="file" accept="image/*" onchange="loadPanorama(${s.id}, this)">
+          <div class="pano-preview" id="panoPreview${s.id}">
+            <div style="display:flex;align-items:center;justify-content:center;height:100%;color:#666;font-size:13px">
+              ${s.panorama ? '' : 'パノラマ画像をアップロードしてください'}
+            </div>
+          </div>
+          <p style="font-size:11px;color:#999">パノラマをドラッグして初期表示角度を調整。角度は自動保存されます。</p>
+        </div>
+        <div>
+          <div class="tab-fields" style="grid-template-columns:1fr">
+            <div class="tab-field">
+              <h4>エリア紹介</h4>
+              <input type="text" value="${escHtml(s.areaTitle)}" placeholder="タイトル" onchange="updateSpotField(${s.id},'areaTitle',this.value)">
+              <textarea placeholder="説明文" onchange="updateSpotField(${s.id},'areaInfo',this.value)">${escHtml(s.areaInfo)}</textarea>
+            </div>
+            <div class="tab-field">
+              <h4>使い方</h4>
+              <input type="text" value="${escHtml(s.usageTitle)}" placeholder="タイトル" onchange="updateSpotField(${s.id},'usageTitle',this.value)">
+              <textarea placeholder="説明文" onchange="updateSpotField(${s.id},'usageInfo',this.value)">${escHtml(s.usageInfo)}</textarea>
+            </div>
+            <div class="tab-field">
+              <h4>設備・備品</h4>
+              <input type="text" value="${escHtml(s.equipTitle)}" placeholder="タイトル" onchange="updateSpotField(${s.id},'equipTitle',this.value)">
+              <textarea placeholder="説明文" onchange="updateSpotField(${s.id},'equipInfo',this.value)">${escHtml(s.equipInfo)}</textarea>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  `).join('');
+
+  // Init Pannellum for spots that have panorama
+  state.spots.forEach(s => {
+    if (s.panorama) initPanoPreview(s.id);
+  });
+}
+
+function loadPanorama(id, input) {
+  const file = input.files[0];
+  if (!file) return;
+  const spot = state.spots.find(s => s.id === id);
+  if (!spot) return;
+  spot.panoramaFileName = file.name;
+  const reader = new FileReader();
+  reader.onload = function(ev) {
+    spot.panorama = ev.target.result;
+    initPanoPreview(id);
+  };
+  reader.readAsDataURL(file);
+}
+
+function initPanoPreview(id) {
+  const spot = state.spots.find(s => s.id === id);
+  if (!spot || !spot.panorama) return;
+  const container = document.getElementById('panoPreview' + id);
+  if (!container) return;
+  container.innerHTML = '';
+  if (panoViewers[id]) {
+    try { panoViewers[id].destroy(); } catch(e) {}
+  }
+  panoViewers[id] = pannellum.viewer(container, {
+    type: 'equirectangular',
+    panorama: spot.panorama,
+    autoLoad: true,
+    mouseZoom: false,
+    showControls: false,
+    hfov: spot.hfov,
+    pitch: spot.initialPitch,
+    yaw: spot.initialYaw
+  });
+  // Save angle on mouse up
+  container.addEventListener('mouseup', function() {
+    setTimeout(() => {
+      if (panoViewers[id]) {
+        spot.initialPitch = Math.round(panoViewers[id].getPitch() * 100) / 100;
+        spot.initialYaw = Math.round(panoViewers[id].getYaw() * 100) / 100;
+      }
+    }, 100);
+  });
+}
+
+function updateSpotField(id, field, val) {
+  const spot = state.spots.find(s => s.id === id);
+  if (spot) spot[field] = val;
+}
+
+// ============================================================
+// STEP 3: Hotspot Editor
+// ============================================================
+let hsViewer = null;
+let pendingHotspot = null;
+
+function initHotspotStep() {
+  const select = document.getElementById('hsSpotSelect');
+  select.innerHTML = state.spots.filter(s => s.panorama).map(s =>
+    `<option value="${s.id}">${s.id}. ${escHtml(s.nameJa)}</option>`
+  ).join('');
+  if (state.spots.some(s => s.panorama)) {
+    loadHotspotEditor();
+  } else {
+    document.getElementById('hsPanorama').innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100%;color:#666;font-size:13px">Step 2でパノラマ画像を割り当ててください</div>';
+  }
+}
+
+function loadHotspotEditor() {
+  const select = document.getElementById('hsSpotSelect');
+  const spotId = parseInt(select.value);
+  const spot = state.spots.find(s => s.id === spotId);
+  if (!spot || !spot.panorama) return;
+
+  cancelAddHotspot();
+
+  const container = document.getElementById('hsPanorama');
+  container.innerHTML = '';
+  if (hsViewer) { try { hsViewer.destroy(); } catch(e) {} }
+
+  hsViewer = pannellum.viewer(container, {
+    type: 'equirectangular',
+    panorama: spot.panorama,
+    autoLoad: true,
+    mouseZoom: false,
+    showControls: false,
+    hfov: spot.hfov,
+    pitch: spot.initialPitch,
+    yaw: spot.initialYaw,
+    hotSpots: spot.hotSpots.map(h => {
+      const target = state.spots.find(s => s.id === h.target);
+      return {
+        pitch: h.pitch,
+        yaw: h.yaw,
+        type: 'scene',
+        text: target ? target.nameJa : 'Spot ' + h.target
+      };
+    })
+  });
+
+  // Click to add hotspot
+  container.addEventListener('click', function onHsClick(e) {
+    if (!hsViewer) return;
+    const coords = hsViewer.mouseEventToCoords(e);
+    if (!coords) return;
+    showAddHotspotForm(spotId, coords[0], coords[1]);
+  });
+
+  renderHotspotList(spotId);
+}
+
+function showAddHotspotForm(spotId, pitch, yaw) {
+  pendingHotspot = { spotId, pitch: Math.round(pitch * 100) / 100, yaw: Math.round(yaw * 100) / 100 };
+  document.getElementById('hsNewCoords').textContent = `位置: pitch=${pendingHotspot.pitch}, yaw=${pendingHotspot.yaw}`;
+  const targetSelect = document.getElementById('hsTargetSelect');
+  targetSelect.innerHTML = state.spots.filter(s => s.id !== spotId).map(s =>
+    `<option value="${s.id}">${s.id}. ${escHtml(s.nameJa)}</option>`
+  ).join('');
+  document.getElementById('hsAddForm').style.display = 'block';
+}
+
+function confirmAddHotspot() {
+  if (!pendingHotspot) return;
+  const targetId = parseInt(document.getElementById('hsTargetSelect').value);
+  const spot = state.spots.find(s => s.id === pendingHotspot.spotId);
+  if (!spot) return;
+  spot.hotSpots.push({
+    target: targetId,
+    pitch: pendingHotspot.pitch,
+    yaw: pendingHotspot.yaw
+  });
+  pendingHotspot = null;
+  document.getElementById('hsAddForm').style.display = 'none';
+  loadHotspotEditor(); // Refresh
+}
+
+function cancelAddHotspot() {
+  pendingHotspot = null;
+  document.getElementById('hsAddForm').style.display = 'none';
+}
+
+function removeHotspot(spotId, index) {
+  const spot = state.spots.find(s => s.id === spotId);
+  if (!spot) return;
+  spot.hotSpots.splice(index, 1);
+  loadHotspotEditor();
+}
+
+function renderHotspotList(spotId) {
+  const spot = state.spots.find(s => s.id === spotId);
+  const container = document.getElementById('hsListContainer');
+  if (!spot || spot.hotSpots.length === 0) {
+    container.innerHTML = '<p style="color:#aaa;font-size:13px">ホットスポットなし</p>';
+    return;
+  }
+  container.innerHTML = spot.hotSpots.map((h, i) => {
+    const target = state.spots.find(s => s.id === h.target);
+    return `<div class="hotspot-item">
+      <span>&rarr; ${target ? escHtml(target.nameJa) : 'Spot ' + h.target}</span>
+      <span class="coords">(${h.pitch}, ${h.yaw})</span>
+      <button class="btn btn-danger btn-sm" style="margin-left:auto" onclick="removeHotspot(${spotId},${i})">削除</button>
+    </div>`;
+  }).join('');
+}
+
+// ============================================================
+// STEP 4: Preview & Export
+// ============================================================
+
+function generateOutputHTML() {
+  const spots = state.spots;
+  const padId = (id) => String(id).padStart(2, '0');
+
+  // Build scenesRaw
+  const scenesRaw = {};
+  spots.forEach(s => {
+    scenesRaw[padId(s.id)] = {
+      title: 'ドラッグすると360°動きます',
+      hfov: s.hfov,
+      pitch: s.initialPitch,
+      yaw: s.initialYaw,
+      panorama: 'images/spot_' + padId(s.id) + '.jpg',
+      hotSpots: s.hotSpots.map(h => ({
+        target: padId(h.target),
+        pitch: h.pitch,
+        yaw: h.yaw
+      }))
+    };
+  });
+
+  // Build spotData
+  const spotData = spots.map(s => ({
+    id: s.id,
+    name_en: s.nameEn,
+    name: s.nameJa,
+    area_title: s.areaTitle,
+    area_info: s.areaInfo,
+    usage_title: s.usageTitle,
+    usage_info: s.usageInfo,
+    equip_title: s.equipTitle,
+    equip_info: s.equipInfo
+  }));
+
+  // Map pin positions (CSS percentages)
+  const pinStyles = spots.map(s =>
+    `.map__list_item.is-${padId(s.id)}{left:${(s.mapX * 100).toFixed(1)}%;top:${(s.mapY * 100).toFixed(1)}%}`
+  ).join('\n');
+
+  // Build tab sets HTML
+  const tabSetsHtml = spots.map(s => `
+        <div data-tabset="map${padId(s.id)}" class="tab__set${s.id === spots[0].id ? ' is-active' : ''}">
+          <h2 class="tab__tit">${escHtml(s.nameJa)}<span>${escHtml(s.nameEn)}</span></h2>
+          <ul class="tab__list">
+            <li class="tab__item"><a class="is-active" tabindex="-1" data-tab="area">エリア紹介</a></li>
+            <li class="tab__item"><a tabindex="-1" data-tab="how">使い方</a></li>
+            <li class="tab__item"><a tabindex="-1" data-tab="eqp">設備・備品</a></li>
+          </ul>
+          <div data-tab="area" class="tab__infobox show">
+            <h3 class="tab__sub_tit">${escHtml(s.areaTitle)}</h3>
+            <p class="tab__txt">${escHtml(s.areaInfo)}</p>
+          </div>
+          <div data-tab="how" class="tab__infobox">
+            <h3 class="tab__sub_tit">${escHtml(s.usageTitle)}</h3>
+            <p class="tab__txt">${escHtml(s.usageInfo)}</p>
+          </div>
+          <div data-tab="eqp" class="tab__infobox">
+            <h3 class="tab__sub_tit">${escHtml(s.equipTitle)}</h3>
+            <p class="tab__txt">${escHtml(s.equipInfo)}</p>
+          </div>
+        </div>`).join('');
+
+  // Build map list HTML
+  const mapListHtml = spots.map((s, i) => `
+              <li class="map__list_item is-${padId(s.id)}${i === 0 ? ' is-active' : ''}">
+                <a class="${i === 0 ? 'is-active' : ''}" data-scene="map${padId(s.id)}" tabindex="-1">
+                  <div class="map-pin">${s.id}</div>
+                </a>
+              </li>`).join('');
+
+  return `<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Work Place Journey</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pannellum@2.5.6/build/pannellum.css">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Hiragino Sans','Segoe UI',sans-serif;background:#f5f5f5;color:#333}
+.view{width:100%;height:50vh;min-height:350px}
+.view__content{width:100%;height:100%}
+.main{max-width:1100px;margin:0 auto;padding:24px}
+.sec__2col{display:grid;grid-template-columns:1fr 380px;gap:24px}
+@media(max-width:768px){.sec__2col{grid-template-columns:1fr}}
+
+/* Tabs */
+.tab__set{display:none}.tab__set.is-active{display:block}
+.tab__tit{font-size:22px;margin-bottom:4px}.tab__tit span{display:block;font-size:13px;color:#888;font-weight:400}
+.tab__list{display:flex;gap:4px;margin:16px 0 12px;list-style:none}
+.tab__item a{display:block;padding:8px 16px;background:#e9ecef;border-radius:6px;font-size:13px;cursor:pointer;text-decoration:none;color:#333}
+.tab__item a.is-active{background:#4a6cf7;color:#fff}
+.tab__infobox{display:none}.tab__infobox.show{display:block}
+.tab__sub_tit{font-size:15px;margin-bottom:8px}
+.tab__txt{font-size:14px;line-height:1.7;color:#555}
+
+/* Map */
+.map__box{background:#fff;border-radius:8px;padding:16px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.map__tit h2{font-size:18px;margin-bottom:12px}
+.map__img_box{position:relative}
+.map__img img{width:100%;display:block;border-radius:6px}
+.map__list{list-style:none;position:absolute;top:0;left:0;width:100%;height:100%}
+.map__list_item{position:absolute}
+.map-pin{width:28px;height:28px;margin-left:-14px;margin-top:-14px;background:#4a6cf7;color:#fff;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.3);transition:transform .15s}
+.map-pin:hover,.map__list_item.is-active .map-pin{transform:scale(1.2);background:#3a5ce5}
+${pinStyles}
+
+/* Footer */
+.footer{text-align:center;padding:24px;color:#999;font-size:12px}
+</style>
+</head>
+<body>
+  <section class="view">
+    <div id="panorama" class="view__content"></div>
+  </section>
+  <main class="main">
+    <section class="sec">
+      <div class="sec__2col">
+        <div class="sec__lbox tab">
+          ${tabSetsHtml}
+        </div>
+        <div class="sec__rbox map">
+          <div class="map__box">
+            <hgroup class="map__tit"><h2>Floor Map</h2></hgroup>
+            <div class="map__img_box">
+              <figure class="map__img"><img src="images/map.jpg" alt="フロアマップ"></figure>
+              <ul class="map__list">${mapListHtml}
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer class="footer"><p>Produced by WorkPath</p></footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/pannellum@2.5.6/build/pannellum.js"><\/script>
+  <script>
+(function(){
+  const spotData = ${JSON.stringify(spotData)};
+  const scenesRaw = ${JSON.stringify(scenesRaw)};
+  const firstId = "${padId(spots[0].id)}";
+
+  document.addEventListener('DOMContentLoaded', function() {
+    let viewer;
+
+    function hotspotClickHandler(div, args) {
+      div.classList.add('custom-hotspot');
+      div.addEventListener('click', function() {
+        viewer.loadScene(args.sceneId);
+        setActiveTabset(args.sceneId);
+        setActiveMapItem(args.sceneId);
+      });
+    }
+
+    function setActiveTabset(sceneId) {
+      document.querySelectorAll('.tab__set').forEach(function(t){ t.classList.remove('is-active'); });
+      var el = document.querySelector('[data-tabset="'+sceneId+'"]');
+      if(el) el.classList.add('is-active');
+    }
+
+    function setActiveMapItem(sceneId) {
+      document.querySelectorAll('.map__list_item').forEach(function(li){
+        li.classList.remove('is-active');
+        var a = li.querySelector('a'); if(a) a.classList.remove('is-active');
+      });
+      var a = document.querySelector('.map__list_item a[data-scene="'+sceneId+'"]');
+      if(a){ a.classList.add('is-active'); var li=a.closest('.map__list_item'); if(li) li.classList.add('is-active'); }
+    }
+
+    function buildScenes(raw) {
+      var scenes = {};
+      for(var id in raw){
+        var s = raw[id];
+        scenes['map'+id] = {
+          type:'equirectangular',
+          title: s.title,
+          hfov: s.hfov,
+          pitch: s.pitch,
+          yaw: s.yaw,
+          panorama: s.panorama,
+          hotSpots: (s.hotSpots||[]).map(function(h){
+            var ti = parseInt(h.target,10)-1;
+            var name = spotData[ti] ? spotData[ti].name : 'Spot '+h.target;
+            return { pitch:h.pitch, yaw:h.yaw, type:'scene', text:name, sceneId:'map'+h.target, createTooltipFunc:hotspotClickHandler, createTooltipArgs:{sceneId:'map'+h.target} };
+          })
+        };
+      }
+      return scenes;
+    }
+
+    viewer = pannellum.viewer('panorama',{
+      default:{ firstScene:'map'+firstId, sceneFadeDuration:1000, autoRotate:-2, autoLoad:true, mouseZoom:false },
+      scenes: buildScenes(scenesRaw)
+    });
+
+    setActiveMapItem('map'+firstId);
+
+    document.querySelectorAll('.map__list li a').forEach(function(a){
+      a.addEventListener('click',function(e){
+        e.preventDefault();
+        var sid=this.getAttribute('data-scene');
+        viewer.loadScene(sid);
+        setActiveTabset(sid);
+        setActiveMapItem(sid);
+      });
+    });
+
+    // Tab switching
+    document.querySelectorAll('.tab__item a').forEach(function(a){
+      a.addEventListener('click',function(e){
+        e.preventDefault();
+        var set=this.closest('.tab__set');
+        set.querySelectorAll('.tab__item a').forEach(function(t){t.classList.remove('is-active');});
+        this.classList.add('is-active');
+        set.querySelectorAll('.tab__infobox').forEach(function(b){b.classList.remove('show');});
+        var tab=set.querySelector('.tab__infobox[data-tab="'+this.getAttribute('data-tab')+'"]');
+        if(tab) tab.classList.add('show');
+      });
+    });
+  });
+})();
+  <\/script>
+</body>
+</html>`;
+}
+
+function renderPreview() {
+  if (state.spots.length === 0) { alert('スポットを追加してください'); return; }
+  if (!state.spots.some(s => s.panorama)) { alert('少なくとも1つのパノラマ画像を割り当ててください'); return; }
+
+  // For preview, use dataURLs directly
+  const html = generatePreviewHTML();
+  const frame = document.getElementById('previewFrame');
+  frame.innerHTML = '';
+  const iframe = document.createElement('iframe');
+  iframe.sandbox = 'allow-scripts allow-same-origin';
+  frame.appendChild(iframe);
+  iframe.srcdoc = html;
+}
+
+function generatePreviewHTML() {
+  // Same as output but with inline dataURLs instead of file paths
+  const spots = state.spots.filter(s => s.panorama);
+  if (spots.length === 0) return '<html><body><p>No panoramas</p></body></html>';
+
+  const padId = (id) => String(id).padStart(2, '0');
+  const scenesRaw = {};
+  spots.forEach(s => {
+    scenesRaw[padId(s.id)] = {
+      title: 'ドラッグすると360°動きます',
+      hfov: s.hfov,
+      pitch: s.initialPitch,
+      yaw: s.initialYaw,
+      panorama: s.panorama, // dataURL for preview
+      hotSpots: s.hotSpots.filter(h => spots.some(sp => sp.id === h.target)).map(h => ({
+        target: padId(h.target),
+        pitch: h.pitch,
+        yaw: h.yaw
+      }))
+    };
+  });
+  const spotData = spots.map(s => ({
+    id: s.id, name_en: s.nameEn, name: s.nameJa,
+    area_title: s.areaTitle, area_info: s.areaInfo,
+    usage_title: s.usageTitle, usage_info: s.usageInfo,
+    equip_title: s.equipTitle, equip_info: s.equipInfo
+  }));
+
+  const pinStyles = spots.map(s =>
+    `.map__list_item.is-${padId(s.id)}{left:${(s.mapX*100).toFixed(1)}%;top:${(s.mapY*100).toFixed(1)}%}`
+  ).join('\n');
+
+  const tabSetsHtml = spots.map((s,i) => `
+    <div data-tabset="map${padId(s.id)}" class="tab__set${i===0?' is-active':''}">
+      <h2 class="tab__tit">${escHtml(s.nameJa)}<span>${escHtml(s.nameEn)}</span></h2>
+      <ul class="tab__list">
+        <li class="tab__item"><a class="is-active" data-tab="area">エリア紹介</a></li>
+        <li class="tab__item"><a data-tab="how">使い方</a></li>
+        <li class="tab__item"><a data-tab="eqp">設備・備品</a></li>
+      </ul>
+      <div data-tab="area" class="tab__infobox show"><h3 class="tab__sub_tit">${escHtml(s.areaTitle)}</h3><p class="tab__txt">${escHtml(s.areaInfo)}</p></div>
+      <div data-tab="how" class="tab__infobox"><h3 class="tab__sub_tit">${escHtml(s.usageTitle)}</h3><p class="tab__txt">${escHtml(s.usageInfo)}</p></div>
+      <div data-tab="eqp" class="tab__infobox"><h3 class="tab__sub_tit">${escHtml(s.equipTitle)}</h3><p class="tab__txt">${escHtml(s.equipInfo)}</p></div>
+    </div>`).join('');
+
+  const mapListHtml = spots.map((s,i) => `
+    <li class="map__list_item is-${padId(s.id)}${i===0?' is-active':''}">
+      <a class="${i===0?'is-active':''}" data-scene="map${padId(s.id)}"><div class="map-pin">${s.id}</div></a>
+    </li>`).join('');
+
+  return `<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pannellum@2.5.6/build/pannellum.css">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}body{font-family:'Hiragino Sans','Segoe UI',sans-serif;background:#f5f5f5;color:#333}
+.view{width:100%;height:50vh;min-height:250px}.view__content{width:100%;height:100%}
+.main{max-width:1100px;margin:0 auto;padding:16px}
+.sec__2col{display:grid;grid-template-columns:1fr 300px;gap:16px}
+@media(max-width:768px){.sec__2col{grid-template-columns:1fr}}
+.tab__set{display:none}.tab__set.is-active{display:block}
+.tab__tit{font-size:18px;margin-bottom:4px}.tab__tit span{display:block;font-size:12px;color:#888;font-weight:400}
+.tab__list{display:flex;gap:4px;margin:12px 0 8px;list-style:none}
+.tab__item a{display:block;padding:6px 12px;background:#e9ecef;border-radius:6px;font-size:12px;cursor:pointer;text-decoration:none;color:#333}
+.tab__item a.is-active{background:#4a6cf7;color:#fff}
+.tab__infobox{display:none}.tab__infobox.show{display:block}
+.tab__sub_tit{font-size:14px;margin-bottom:6px}.tab__txt{font-size:13px;line-height:1.6;color:#555}
+.map__box{background:#fff;border-radius:8px;padding:12px}
+.map__tit h2{font-size:16px;margin-bottom:8px}
+.map__img_box{position:relative}.map__img img{width:100%;display:block;border-radius:6px}
+.map__list{list-style:none;position:absolute;top:0;left:0;width:100%;height:100%}
+.map__list_item{position:absolute}
+.map-pin{width:24px;height:24px;margin-left:-12px;margin-top:-12px;background:#4a6cf7;color:#fff;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;cursor:pointer;box-shadow:0 2px 4px rgba(0,0,0,.3)}
+.map-pin:hover,.map__list_item.is-active .map-pin{transform:scale(1.15);background:#3a5ce5}
+${pinStyles}
+</style></head><body>
+<section class="view"><div id="panorama" class="view__content"></div></section>
+<main class="main"><section class="sec"><div class="sec__2col">
+<div class="sec__lbox tab">${tabSetsHtml}</div>
+<div class="sec__rbox map"><div class="map__box">
+<hgroup class="map__tit"><h2>Floor Map</h2></hgroup>
+<div class="map__img_box">
+<figure class="map__img"><img src="${state.mapImage || ''}" alt="Map"></figure>
+<ul class="map__list">${mapListHtml}</ul>
+</div></div></div>
+</div></section></main>
+<script src="https://cdn.jsdelivr.net/npm/pannellum@2.5.6/build/pannellum.js"><\/script>
+<script>
+(function(){
+var spotData=${JSON.stringify(spotData)};
+var scenesRaw=${JSON.stringify(scenesRaw)};
+var firstId="${padId(spots[0].id)}";
+document.addEventListener('DOMContentLoaded',function(){
+var viewer;
+function hcf(d,a){d.classList.add('custom-hotspot');d.addEventListener('click',function(){viewer.loadScene(a.sceneId);sat(a.sceneId);sam(a.sceneId);});}
+function sat(id){document.querySelectorAll('.tab__set').forEach(function(t){t.classList.remove('is-active');});var e=document.querySelector('[data-tabset="'+id+'"]');if(e)e.classList.add('is-active');}
+function sam(id){document.querySelectorAll('.map__list_item').forEach(function(l){l.classList.remove('is-active');var a=l.querySelector('a');if(a)a.classList.remove('is-active');});var a=document.querySelector('.map__list_item a[data-scene="'+id+'"]');if(a){a.classList.add('is-active');var l=a.closest('.map__list_item');if(l)l.classList.add('is-active');}}
+function bs(raw){var sc={};for(var id in raw){var s=raw[id];sc['map'+id]={type:'equirectangular',title:s.title,hfov:s.hfov,pitch:s.pitch,yaw:s.yaw,panorama:s.panorama,hotSpots:(s.hotSpots||[]).map(function(h){var ti=parseInt(h.target,10)-1;var n=spotData[ti]?spotData[ti].name:'Spot '+h.target;return{pitch:h.pitch,yaw:h.yaw,type:'scene',text:n,sceneId:'map'+h.target,createTooltipFunc:hcf,createTooltipArgs:{sceneId:'map'+h.target}};})};} return sc;}
+viewer=pannellum.viewer('panorama',{default:{firstScene:'map'+firstId,sceneFadeDuration:1000,autoRotate:-2,autoLoad:true,mouseZoom:false},scenes:bs(scenesRaw)});
+sam('map'+firstId);
+document.querySelectorAll('.map__list li a').forEach(function(a){a.addEventListener('click',function(e){e.preventDefault();var s=this.getAttribute('data-scene');viewer.loadScene(s);sat(s);sam(s);});});
+document.querySelectorAll('.tab__item a').forEach(function(a){a.addEventListener('click',function(e){e.preventDefault();var set=this.closest('.tab__set');set.querySelectorAll('.tab__item a').forEach(function(t){t.classList.remove('is-active');});this.classList.add('is-active');set.querySelectorAll('.tab__infobox').forEach(function(b){b.classList.remove('show');});var tab=set.querySelector('.tab__infobox[data-tab="'+this.getAttribute('data-tab')+'"]');if(tab)tab.classList.add('show');});});
+});})();
+<\/script></body></html>`;
+}
+
+async function exportZip() {
+  if (state.spots.length === 0) { alert('スポットを追加してください'); return; }
+  const spotsWithPano = state.spots.filter(s => s.panorama);
+  if (spotsWithPano.length === 0) { alert('少なくとも1つのパノラマ画像を割り当ててください'); return; }
+  if (!state.mapImage) { alert('MAP画像をアップロードしてください'); return; }
+
+  const zip = new JSZip();
+  const imgFolder = zip.folder('images');
+
+  // Add map image
+  const mapData = state.mapImage.split(',')[1];
+  imgFolder.file('map.jpg', mapData, { base64: true });
+
+  // Add panorama images
+  const padId = (id) => String(id).padStart(2, '0');
+  spotsWithPano.forEach(s => {
+    const panoData = s.panorama.split(',')[1];
+    imgFolder.file('spot_' + padId(s.id) + '.jpg', panoData, { base64: true });
+  });
+
+  // Generate HTML
+  const html = generateOutputHTML();
+  zip.file('index.html', html);
+
+  // Download
+  const blob = await zip.generateAsync({ type: 'blob' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'workplace-journey.zip';
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+// ============================================================
+// Utility
+// ============================================================
+function escHtml(str) {
+  if (!str) return '';
+  return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+</script>
+</body>
+</html>
